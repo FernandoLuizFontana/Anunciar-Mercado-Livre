@@ -1,0 +1,7 @@
+{
+  "app_id": "your_id",
+  "client_secret": "your_secret",
+  "redirect_uri": "https://your-site.com/callback",
+  "rembg_model": "birefnet-general-lite", "rembg_coment": "use birefnet-general-lite or birefnet-general",
+  "use_gpu": false
+}
