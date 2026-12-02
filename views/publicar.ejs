@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Postador ML - Galeria e Remoção de Fundo</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: #ebebeb;
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 2px 15px rgba(0, 0, 0, 0.1);
+            width: 600px;
+        }
+
+        h2 {
+            color: #333;
+            border-bottom: 2px solid #fff159;
+            padding-bottom: 10px;
+        }
+
+        .grid-campos {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        input,
+        select,
+        textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        .galeria-container {
+            border: 2px dashed #ccc;
+            padding: 15px;
+            min-height: 120px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 15px;
+            border-radius: 4px;
+        }
+
+        .foto-item {
+            position: relative;
+            width: 100px;
+            height: 130px;
+            border: 1px solid #eee;
+            border-radius: 4px;
+            overflow: visible;
+        }
+
+        .foto-item img {
+            width: 100px;
+            height: 100px;
+            object-fit: cover;
+            border-radius: 4px;
+            display: block;
+        }
+
+        .btn-remover {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            background: red;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            width: 22px;
+            height: 22px;
+            font-size: 14px;
+            line-height: 22px;
+            text-align: center;
+            z-index: 10;
+        }
+
+        /* Estilo do botão de remover fundo */
+        .btn-no-bg {
+            width: 100%;
+            font-size: 11px;
+            padding: 5px;
+            background: #333;
+            color: white;
+            border: none;
+            border-radius: 0 0 4px 4px;
+            cursor: pointer;
+            margin-top: -1px;
+            /* Gruda na foto */
+        }
+
+        .btn-no-bg:hover {
+            background: #555;
+        }
+
+        .btn-no-bg:disabled {
+            background: #ccc;
+            cursor: wait;
+        }
+
+        button.main-btn {
+            background: #3483fa;
+            color: white;
+            font-size: 18px;
+            border: none;
+            padding: 15px;
+            width: 100%;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        button.main-btn:hover {
+            background: #2968c8;
+        }
+
+        #status {
+            font-weight: bold;
+            margin-top: 15px;
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="card">
+        <div id="tokenStatusBox"
+            style="background:#f1f1f1; padding:10px; border-radius:4px; margin-bottom:15px; font-size:13px;">
+            <span id="tokenStatusTexto">Verificando token...</span>
+            <button type="button" id="btnRefreshToken" onclick="renovarToken()"
+                style="display:none; margin-left:10px; padding:5px 10px; cursor:pointer;">🔄 Renovar Token</button>
+            <button type="button" id="btnLoginML" onclick="window.location.href='/login-ml'"
+                style="display:none; margin-left:10px; padding:5px 10px; cursor:pointer;">🔑 Logar no ML</button>
+        </div>
+        <h2>🚀 Novo Anúncio</h2>
+
+        <div class="grid-campos">
+            <input type="text" id="titulo" placeholder="Título do Anúncio">
+            <select id="categoria">
+                <option value="MLB264689">Placa Principal (Main)</option>
+                <option value="MLB118023">Placa Fonte</option>
+            </select>
+            <input type="number" id="preco" placeholder="Preço R$">
+            <input type="text" id="codigo" placeholder="Part Number / Código">
+            <input type="text" id="marca" placeholder="Marca">
+            <input type="text" id="modelo" placeholder="Modelo">
+            <select id="frete">
+                <option value="false">Sem Frete Grátis</option>
+                <option value="true">Com Frete Grátis</option>
+            </select>
+            <input type="number" id="garantia" placeholder="Garantia (dias)">
+            <input type="text" id="sku" placeholder="Código de identificação (SKU)">
+        </div>
+
+        <label><strong>Embalagem:</strong></label>
+        <div class="grid-campos">
+            <input type="number" id="altura" min="1" step="1" placeholder="Altura (cm)">
+            <input type="number" id="largura" min="1" step="1" placeholder="Largura (cm)">
+            <input type="number" id="comprimento" min="1" step="1" placeholder="Comprimento (cm)">
+            <input type="number" id="peso" min="1" step="1" placeholder="Peso (gramas)">
+        </div>
+
+        <label><strong>Fotos do Produto:</strong></label>
+        <input type="file" id="inputFoto" accept="image/*" style="margin-bottom: 10px; border: none;" multiple>
+
+        <div class="galeria-container" id="galeria">
+        </div>
+
+        <textarea id="descricao" rows="4" placeholder="Descrição detalhada..."></textarea>
+        <button type="button" id="gerarDesc" style="margin-top:10px;" onclick="gerarDescricao()">Gerar descrição
+            automática</button>
+
+        <div style="background: #fff3cd; padding: 10px; margin: 15px 0; border-radius: 4px;">
+            <input type="checkbox" id="pausar" checked>
+            <label for="pausar">Pausar anúncio após publicar (Teste)</label>
+        </div>
+
+        <button class="main-btn" onclick="publicar()">PUBLICAR NO MERCADO LIVRE</button>
+        <div id="status"></div>
+    </div>
+
+    <script>
+        let listaDeArquivos = [];
+
+        document.getElementById('inputFoto').addEventListener('change', function (e) {
+            const files = e.target.files;
+            for (let file of files) {
+                listaDeArquivos.push(file);
+                renderizarGaleria();
+            }
+            this.value = "";
+        });
+
+        function renderizarGaleria() {
+            const container = document.getElementById('galeria');
+            container.innerHTML = ""; // Limpa a galeria
+
+            listaDeArquivos.forEach((file, index) => {
+                // 1. Cria a div pai IMEDIATAMENTE (mantém a ordem)
+                const div = document.createElement('div');
+                div.className = 'foto-item';
+                div.innerHTML = `
+            <button class="btn-remover" onclick="removerFoto(${index})">×</button>
+            <img id="img_preview_${index}" src="" style="display:none;"> <!-- Placeholder da imagem -->
+            <button class="btn-no-bg" id="btn_bg_${index}" onclick="removerFundo(${index})">Remover Fundo</button>
+        `;
+                container.appendChild(div);
+
+                // 2. Carrega a imagem de forma assíncrona e preenche o src depois
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    const img = document.getElementById(`img_preview_${index}`);
+                    if (img) {
+                        img.src = e.target.result;
+                        img.style.display = "block"; // Mostra a imagem quando carregar
+                    }
+                }
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function removerFoto(index) {
+            listaDeArquivos.splice(index, 1);
+            renderizarGaleria();
+        }
+
+        // --- NOVA FUNÇÃO: CHAMAR O SERVIDOR PARA REMOVER FUNDO ---
+        async function removerFundo(index) {
+            const file = listaDeArquivos[index];
+            const btn = document.getElementById(`btn_bg_${index}`);
+            const statusGlobal = document.getElementById('status');
+
+            btn.disabled = true;
+            btn.innerText = "⏳ Processando...";
+            statusGlobal.innerHTML = "⏳ Removendo fundo de uma imagem (pode demorar)...";
+
+            const formData = new FormData();
+            formData.append('foto', file); // Envia o arquivo físico
+
+            try {
+                const res = await fetch('/remover-fundo', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await res.json();
+
+                if (result.success) {
+                    // 1. Recebe a string Base64 transparente
+                    const base64Transparent = result.base64;
+
+                    // 2. Converte Base64 de volta para um Objeto File/Blob para substituir na lista
+                    const resBlob = await fetch(base64Transparent);
+                    const blob = await resBlob.blob();
+
+                    // Substitui o arquivo original pelo processado (PNG Transparente) na lista
+                    listaDeArquivos[index] = new File([blob], `bg_removed_${file.name.split('.')[0]}.png`, { type: 'image/png' });
+
+                    // 3. Atualiza a galeria visualmente
+                    renderizarGaleria();
+                    statusGlobal.innerHTML = `<span style="color:green">✅ Fundo removido!</span>`;
+                } else {
+                    statusGlobal.innerHTML = `<span style="color:red">❌ Erro ao remover fundo: ${result.error}</span>`;
+                    btn.disabled = false;
+                    btn.innerText = "Tentar Novamente";
+                }
+            } catch (err) {
+                statusGlobal.innerHTML = "❌ Erro ao conectar com o servidor para remoção de fundo.";
+                btn.disabled = false;
+                btn.innerText = "Erro!";
+            }
+        }
+
+        function gerarDescricao() {
+            // Exemplo de template, personalize conforme necessidade
+            const modelo = document.getElementById('modelo').value || '[modelo]';
+            const marca = document.getElementById('marca').value || '[marca]';
+            const titulo = document.getElementById('titulo').value || '[titulo]';
+            const codigo = document.getElementById('codigo').value || '[código]';
+            const categoria = document.getElementById('categoria').value;
+            const categorias = {
+                'MLB264689': 'Placa Principal (Main)',
+                'MLB118023': 'Placa Fonte'
+            };
+            const categoriaResultado = categorias[categoria] || 'Categoria não especificada';
+
+            // Monta texto base
+            let texto = `${titulo}
+
+PLACA ${categoriaResultado} TV ${marca} ${modelo} / ${codigo}
+
+TESTADA, FUNCIONANDO
+
+Verifique o modelo da sua televisão e o código da peça antes da compra. 
+
+Atenção existe mais de um código para o mesmo modelo. 
+
+Placa ${categoriaResultado} TV modelo
+- ${marca} ${modelo}
+- ${codigo}
+
+* Peça retirada de TV com tela quebrada.
+
+********** Se você não tem conhecimento e experiência técnica, não prosseguir com a compra. **********
+
+* GARANTIA SOMENTE PARA TÉCNICOS EM ELETRÔNICA *
+
+Garantia de 30 dias após o recebimento do produto.
+
+Obs: Não é aceito devolução do produto danificado por raio, pico de tensão, mau uso pelo client ou quebrado.
+
+Atenção confirme que está comprando o produto certo, para que não ocorra nada errado em sua compra, confira antes o modelo de sua televisão e o código da sua peça.
+`;
+
+            // Preenche textarea
+            document.getElementById('descricao').value = texto;
+        }
+
+        async function publicar() {
+            if (listaDeArquivos.length === 0) return alert("Adicione pelo menos uma foto!");
+
+            const btn = document.querySelector('.main-btn');
+            const status = document.getElementById('status');
+            btn.disabled = true;
+            status.innerHTML = "⏳ Enviando fotos e criando anúncio...";
+
+            const formData = new FormData();
+            formData.append('titulo', document.getElementById('titulo').value);
+            formData.append('categoria', document.getElementById('categoria').value);
+            formData.append('preco', document.getElementById('preco').value);
+            formData.append('marca', document.getElementById('marca').value);
+            formData.append('modelo', document.getElementById('modelo').value);
+            formData.append('codigo', document.getElementById('codigo').value);
+            formData.append('sku', document.getElementById('sku').value);
+            formData.append('descricao', document.getElementById('descricao').value);
+            formData.append('pausar', document.getElementById('pausar').checked);
+            formData.append('frete', document.getElementById('frete').value);
+            formData.append('garantia', document.getElementById('garantia').value);
+            formData.append('tipo', 'gold_pro');
+            ['altura', 'largura', 'comprimento', 'peso'].forEach(id => {
+                formData.append(id, document.getElementById(id).value);
+            });
+
+            listaDeArquivos.forEach(file => {
+                formData.append('fotos', file);
+            });
+
+            try {
+                const res = await fetch('/publicar', { method: 'POST', body: formData });
+                const result = await res.json();
+
+                if (result.success) {
+                    status.innerHTML = `<span style="color:green">✅ Sucesso!</span> <a href="${result.link}" target="_blank">Abrir Anúncio</a>`;
+                    (result.avisos || []).forEach(aviso => {
+                        status.innerHTML += `<br><span style="color:#b36b00">⚠️ ${aviso}</span>`;
+                    });
+                } else {
+                    status.innerHTML = `<span style="color:red">❌ Erro: ${JSON.stringify(result.error)}</span>`;
+                }
+            } catch (err) {
+                status.innerHTML = "❌ Erro ao conectar com o servidor.";
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function verificarStatusToken() {
+            const texto = document.getElementById('tokenStatusTexto');
+            const btnRefresh = document.getElementById('btnRefreshToken');
+            const btnLogin = document.getElementById('btnLoginML');
+
+            texto.innerHTML = '⏳ Verificando token...';
+
+            try {
+                const res = await fetch('/token-status');
+                const data = await res.json();
+
+                if (data.motivo) {
+                    texto.innerHTML = '⚠️ ' + data.motivo;
+                    btnLogin.style.display = 'inline-block';
+                    btnRefresh.style.display = 'none';
+                } else if (data.expirado) {
+                    texto.innerHTML = '❌ Token expirado';
+                    btnRefresh.style.display = 'inline-block';
+                    btnLogin.style.display = 'inline-block';
+                } else {
+                    texto.innerHTML = `✅ Token válido — expira em ${data.expira_em_minutos} min`;
+                    btnRefresh.style.display = 'inline-block';
+                    btnLogin.style.display = 'none';
+                }
+            } catch (err) {
+                texto.innerHTML = '❌ Erro ao verificar token';
+            }
+        }
+
+        async function renovarToken() {
+            const texto = document.getElementById('tokenStatusTexto');
+            texto.innerHTML = '⏳ Renovando token...';
+            try {
+                const res = await fetch('/refresh-token');
+                const data = await res.json();
+                if (data.error) {
+                    texto.innerHTML = '❌ Erro ao renovar: ' + JSON.stringify(data.error);
+                } else {
+                    verificarStatusToken();
+                }
+            } catch (err) {
+                texto.innerHTML = '❌ Erro ao conectar ao renovar token';
+            }
+        }
+
+        // Verifica ao carregar a página
+        verificarStatusToken();
+    </script>
+
+</body>
+
+</html>
