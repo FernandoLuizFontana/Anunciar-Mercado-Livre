@@ -76,7 +76,7 @@ app.set('view engine', 'ejs');
 // ============================================
 app.use((req, res, next) => {
     // Verifica se o hostname é o domínio permitido
-    if (req.headers.host/*  && req.headers.host.includes('fenixsteve.com.br')  */) {
+    if (req.headers.host/*  && req.headers.host.includes('seu-site.com')  */) {
         next();
     } else {
         res.status(403).send('Acesso direto por IP não permitido.');
