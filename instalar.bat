@@ -12,6 +12,24 @@ echo === Instalando os pacotes do Node ===
 call npm install
 if errorlevel 1 goto erro
 
+echo.
+echo === Escolha o modo de processamento do rembg ===
+echo [1] CPU  - Funciona em qualquer PC, mais lento
+echo [2] GPU  - Requer placa NVIDIA compativel com CUDA, bem mais rapido
+echo.
+choice /c 12 /n /m "Digite 1 para CPU ou 2 para GPU: "
+if errorlevel 2 goto escolher_gpu
+if errorlevel 1 goto escolher_cpu
+
+:escolher_cpu
+set "MODO_REMBG=CPU"
+goto verificar_python
+
+:escolher_gpu
+set "MODO_REMBG=GPU"
+goto verificar_python
+
+:verificar_python
 if exist "venv\Scripts\python.exe" goto instalar_rembg
 
 echo === Procurando o Python 3.11, 3.12 ou 3.13 ===
@@ -30,25 +48,45 @@ echo === Criando o ambiente virtual ===
 if errorlevel 1 goto erro
 
 :instalar_rembg
-echo === Instalando o rembg para GPU NVIDIA ===
+echo === Atualizando pip e limpando versoes anteriores do onnxruntime ===
 venv\Scripts\python.exe -m pip install --upgrade pip
 if errorlevel 1 goto erro
-rem Remove as versoes anteriores para a de CPU nao conflitar com a de GPU
-venv\Scripts\python.exe -m pip uninstall -y onnxruntime onnxruntime-gpu
+venv\Scripts\python.exe -m pip uninstall -y onnxruntime onnxruntime-gpu >nul 2>&1
+
+if "%MODO_REMBG%"=="GPU" goto inst_gpu
+goto inst_cpu
+
+:inst_cpu
+echo === Instalando o rembg para CPU ===
 venv\Scripts\python.exe -m pip install "rembg[cpu,cli]"
+if errorlevel 1 goto erro
+goto baixar_modelos
+
+:inst_gpu
+echo === Instalando o rembg para GPU NVIDIA ===
 venv\Scripts\python.exe -m pip install "rembg[gpu,cli]" "onnxruntime-gpu[cuda,cudnn]"
 if errorlevel 1 goto erro
+goto baixar_modelos
 
+:baixar_modelos
 echo === Baixando os modelos, pode demorar ===
 venv\Scripts\rembg.exe d birefnet-general birefnet-general-lite
 if errorlevel 1 goto erro
+
+if /i not "%MODO_REMBG%"=="GPU" goto fim_cpu
 
 echo === Testando a GPU ===
 venv\Scripts\python.exe testar_gpu.py birefnet-general
 venv\Scripts\python.exe testar_gpu.py birefnet-general-lite
 
 echo.
-echo Instalacao concluida. Confira o teste da GPU acima e use o iniciar.bat
+echo Instalacao concluida (modo GPU). Confira o teste da GPU acima e use o iniciar.bat
+pause
+exit /b 0
+
+:fim_cpu
+echo.
+echo Instalacao concluida (modo CPU). Use o iniciar.bat para iniciar.
 pause
 exit /b 0
 
