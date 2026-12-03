@@ -6,7 +6,7 @@ if not exist "venv\Scripts\rembg.exe" goto nao_instalado
 if not exist "config.json" goto criar_config
 
 rem Abre o navegador alguns segundos depois de iniciar o servidor
-start "" /min cmd /c "timeout /t 3 >nul & start https://your-site.com/"
+start "" /min cmd /c "timeout /t 3 >nul & start http://localhost:5000/publicar""
 
 node app.js
 
