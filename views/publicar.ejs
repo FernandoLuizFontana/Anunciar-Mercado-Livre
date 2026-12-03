@@ -151,9 +151,15 @@
         <div class="grid-campos">
             <input type="text" id="titulo" placeholder="Título do Anúncio">
             <select id="categoria">
-                <option value="MLB264689">Placa Principal (Main)</option>
-                <option value="MLB118023">Placa Fonte</option>
+                <% identificadores.forEach(item => { %>
+                <option value="<%= item.codigo %>"><%= item.nome %></option>
+                <% }) %>
             </select>
+            <select id="condicao" onchange="atualizarGtin()">
+                <option value="used">Usado</option>
+                <option value="new">Novo</option>
+            </select>
+            <input type="text" id="gtin" inputmode="numeric" maxlength="14" placeholder="GTIN / Código de barras (obrigatório)" style="display:none;">
             <input type="number" id="preco" placeholder="Preço R$">
             <input type="text" id="codigo" placeholder="Part Number / Código">
             <input type="text" id="marca" placeholder="Marca">
@@ -291,12 +297,9 @@
             const marca = document.getElementById('marca').value || '[marca]';
             const titulo = document.getElementById('titulo').value || '[titulo]';
             const codigo = document.getElementById('codigo').value || '[código]';
-            const categoria = document.getElementById('categoria').value;
-            const categorias = {
-                'MLB264689': 'Placa Principal (Main)',
-                'MLB118023': 'Placa Fonte'
-            };
-            const categoriaResultado = categorias[categoria] || 'Categoria não especificada';
+            const seletor = document.getElementById('categoria');
+            const categoriaResultado = seletor.options[seletor.selectedIndex].text;
+            const novo = document.getElementById('condicao').value === 'new';
 
             // Monta texto base
             let texto = `${titulo}
@@ -313,7 +316,7 @@ Placa ${categoriaResultado} TV modelo
 - ${marca} ${modelo}
 - ${codigo}
 
-* Peça retirada de TV com tela quebrada.
+${novo ? '* Peça nova.' : '* Peça retirada de TV com tela quebrada.'}
 
 ********** Se você não tem conhecimento e experiência técnica, não prosseguir com a compra. **********
 
@@ -330,8 +333,19 @@ Atenção confirme que está comprando o produto certo, para que não ocorra nad
             document.getElementById('descricao').value = texto;
         }
 
+        // O campo GTIN só aparece para produto novo
+        function atualizarGtin() {
+            const novo = document.getElementById('condicao').value === 'new';
+            document.getElementById('gtin').style.display = novo ? 'block' : 'none';
+        }
+        atualizarGtin();
+
         async function publicar() {
             if (listaDeArquivos.length === 0) return alert("Adicione pelo menos uma foto!");
+
+            const condicao = document.getElementById('condicao').value;
+            const gtin = document.getElementById('gtin').value.trim();
+            if (condicao === 'new' && !gtin) return alert("Produto novo exige o GTIN (código de barras)!");
 
             const btn = document.querySelector('.main-btn');
             const status = document.getElementById('status');
@@ -351,6 +365,8 @@ Atenção confirme que está comprando o produto certo, para que não ocorra nad
             formData.append('frete', document.getElementById('frete').value);
             formData.append('garantia', document.getElementById('garantia').value);
             formData.append('tipo', 'gold_pro');
+            formData.append('condicao', condicao);
+            formData.append('gtin', gtin);
             ['altura', 'largura', 'comprimento', 'peso'].forEach(id => {
                 formData.append(id, document.getElementById(id).value);
             });
