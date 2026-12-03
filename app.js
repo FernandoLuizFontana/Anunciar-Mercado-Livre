@@ -289,7 +289,7 @@ app.post('/remover-fundo', upload.single('foto'), async (req, res) => {
             }
 
             // O onnxruntime cai para o processador sem dar erro, então avisa no console
-            if (errorMsg.includes('running on CPU')) {
+            if (errorMsg.includes('running on CPU') && USE_GPU) {
                 console.warn("⚠️ A GPU não foi usada:", errorMsg);
             }
 
