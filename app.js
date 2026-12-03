@@ -93,7 +93,7 @@ app.set('view engine', 'ejs');
 // ============================================
 app.use((req, res, next) => {
     // Verifica se o hostname é o domínio permitido
-    if (req.headers.host/*  && req.headers.host.includes('fenixsteve.com.br')  */) {
+    if (req.headers.host/*  && req.headers.host.includes('your-site.com')  */) {
         next();
     } else {
         res.status(403).send('Acesso direto por IP não permitido.');
@@ -472,5 +472,5 @@ app.post('/publicar', upload.array('fotos', 10), async (req, res) => {
 
 // Só em 127.0.0.1: o acesso de fora passa pelo Cloudflare Tunnel (que cuida do HTTPS)
 app.listen(5000, '127.0.0.1', () => {
-    console.log('✅ Servidor rodando em http://127.0.0.1:5000 (https://anunciosml.fenixsteve.com/)');
+    console.log('✅ Servidor rodando em http://127.0.0.1:5000 (https://your-site.com/)');
 });
