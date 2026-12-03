@@ -66,6 +66,23 @@ function carregarTokens() {
     return JSON.parse(fs.readFileSync(TOKEN_FILE, 'utf-8'));
 }
 
+// Placas do seletor: editáveis no config.json (campo "identificadores")
+const IDENTIFICADORES = config.identificadores || [
+    { codigo: 'MLB264689', nome: 'Placa Principal (Main)' },
+    { codigo: 'MLB118023', nome: 'Placa Fonte', atributo_codigo: 'BOARD_CODE' }
+];
+if (!Array.isArray(IDENTIFICADORES) || !IDENTIFICADORES.length || IDENTIFICADORES.some(i => !i?.codigo || !i?.nome)) {
+    console.error('❌ No config.json, "identificadores" precisa ser uma lista com "codigo" e "nome" em cada item');
+    process.exit(1);
+}
+
+// Confere o tamanho e o dígito verificador do GTIN (EAN/UPC)
+function gtinValido(gtin) {
+    if (!/^(\d{8}|\d{12,14})$/.test(gtin)) return false;
+    const soma = [...gtin].reverse().reduce((total, d, i) => total + Number(d) * (i % 2 ? 3 : 1), 0);
+    return soma % 10 === 0;
+}
+
 // ============================================
 // CONFIGURAÇÕES DO EXPRESS
 // ============================================
@@ -76,7 +93,7 @@ app.set('view engine', 'ejs');
 // ============================================
 app.use((req, res, next) => {
     // Verifica se o hostname é o domínio permitido
-    if (req.headers.host/*  && req.headers.host.includes('seu-site.com')  */) {
+    if (req.headers.host/*  && req.headers.host.includes('fenixsteve.com.br')  */) {
         next();
     } else {
         res.status(403).send('Acesso direto por IP não permitido.');
@@ -219,7 +236,7 @@ const USE_GPU = config.use_gpu || false;
 
 // GET: Página de publicação
 app.get('/publicar', (req, res) => {
-    res.render('publicar');
+    res.render('publicar', { identificadores: IDENTIFICADORES });
 });
 
 // POST: Remover fundo da imagem
@@ -243,7 +260,7 @@ app.post('/remover-fundo', upload.single('foto'), async (req, res) => {
             shell: false,
             env: { 
                 ...process.env, 
-                CUDA_VISIBLE_DEVICES: USE_GPU ? '0' : '-1' // -1 -> Usa CPU | 0 -> Usa a GPU
+                CUDA_VISIBLE_DEVICES: USE_GPU ? '0' : '-1' // -1 -> Usa o CPU | 0 -> Usa a GPU
             }
         });
 
@@ -272,7 +289,7 @@ app.post('/remover-fundo', upload.single('foto'), async (req, res) => {
             }
 
             // O onnxruntime cai para o processador sem dar erro, então avisa no console
-            if (errorMsg.includes('running on CPU') && USE_GPU) {
+            if (errorMsg.includes('running on CPU')) {
                 console.warn("⚠️ A GPU não foi usada:", errorMsg);
             }
 
@@ -304,6 +321,17 @@ app.post('/publicar', upload.array('fotos', 10), async (req, res) => {
 
         if (!arquivos || arquivos.length === 0) {
             return res.status(400).json({ success: false, error: "Selecione ao menos uma foto." });
+        }
+
+        const novo = dadosFormulario.condicao === 'new';
+        const gtin = (dadosFormulario.gtin || '').trim();
+        if (novo && !gtinValido(gtin)) {
+            return res.status(400).json({ success: false, error: "Produto novo exige um GTIN (código de barras) válido." });
+        }
+
+        const identificador = IDENTIFICADORES.find(i => i.codigo === dadosFormulario.categoria);
+        if (!identificador) {
+            return res.status(400).json({ success: false, error: "Categoria não encontrada no config.json." });
         }
 
         // Usa o token salvo pelo login/renovação
@@ -361,18 +389,22 @@ app.post('/publicar', upload.array('fotos', 10), async (req, res) => {
             available_quantity: 1,
             buying_mode: "buy_it_now",
             listing_type_id: dadosFormulario.tipo || "gold_pro",
-            condition: "used",
+            condition: novo ? "new" : "used",
             pictures: fotosIds,
             seller_custom_field: dadosFormulario.sku || dadosFormulario.codigo,
             attributes: [
                 { id: "BRAND", value_name: dadosFormulario.marca },
                 { id: "MODEL", value_name: dadosFormulario.modelo },
                 { 
-                    id: dadosFormulario.categoria === "MLB118023" ? "BOARD_CODE" : "DEVICE_PART_NUMBER", 
+                    id: identificador.atributo_codigo || "DEVICE_PART_NUMBER",
                     value_name: dadosFormulario.codigo 
                 },
-                // Sem código de barras: 17055160 = "o produto não tem código cadastrado"
-                { id: "EMPTY_GTIN_REASON", value_id: "17055160" },
+                // Condição do item: 2230284 = "Novo", 2230581 = "Usado"
+                { id: "ITEM_CONDITION", value_id: novo ? "2230284" : "2230581" },
+                // Novo envia o GTIN; usado informa o motivo (17055160 = sem código cadastrado)
+                novo
+                    ? { id: "GTIN", value_name: gtin }
+                    : { id: "EMPTY_GTIN_REASON", value_id: "17055160" },
                 ...atributosEmbalagem
             ],
             shipping: {
@@ -386,6 +418,7 @@ app.post('/publicar', upload.array('fotos', 10), async (req, res) => {
             ]
         };
 
+        console.log("Atributos enviados:", JSON.stringify(payload.attributes));
         const { data } = await axios.post('https://api.mercadolibre.com/items', payload, {
             headers: { 'Authorization': `Bearer ${tokens.access_token}` }
         });
@@ -439,5 +472,5 @@ app.post('/publicar', upload.array('fotos', 10), async (req, res) => {
 
 // Só em 127.0.0.1: o acesso de fora passa pelo Cloudflare Tunnel (que cuida do HTTPS)
 app.listen(5000, '127.0.0.1', () => {
-    console.log('✅ Servidor rodando em http://127.0.0.1:5000 (https://seu-site.com/)');
+    console.log('✅ Servidor rodando em http://127.0.0.1:5000 (https://anunciosml.fenixsteve.com/)');
 });
