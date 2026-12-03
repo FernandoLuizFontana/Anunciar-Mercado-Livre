@@ -1,12 +1,26 @@
 @echo off
+setlocal
 cd /d "%~dp0"
 
 if not exist "node_modules" goto nao_instalado
 if not exist "venv\Scripts\rembg.exe" goto nao_instalado
 if not exist "config.json" goto criar_config
 
+set "REMBG_MODE=CPU"
+venv\Scripts\python.exe -m pip show onnxruntime-gpu >nul 2>&1
+if not errorlevel 1 set "REMBG_MODE=GPU"
+
+set "USE_GPU_JSON=false"
+if /i "%REMBG_MODE%"=="GPU" set "USE_GPU_JSON=true"
+
+echo Modo rembg detectado: %REMBG_MODE% (use_gpu: %USE_GPU_JSON%)
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$p = 'config.json'; $val = [bool]::Parse('%USE_GPU_JSON%'); $raw = Get-Content -LiteralPath $p -Raw -Encoding UTF8; $obj = $raw | ConvertFrom-Json; $obj.use_gpu = $val; $out = $obj | ConvertTo-Json -Depth 10; Set-Content -LiteralPath $p -Value $out -Encoding UTF8"
+if errorlevel 1 (
+    echo AVISO: nao foi possivel atualizar use_gpu no config.json.
+)
+
 rem Abre o navegador alguns segundos depois de iniciar o servidor
-start "" /min cmd /c "timeout /t 3 >nul & start http://localhost:5000/publicar""
+start "" /min cmd /c "timeout /t 3 >nul & start https://anunciosml.fenixsteve.com/publicar"
 
 node app.js
 
