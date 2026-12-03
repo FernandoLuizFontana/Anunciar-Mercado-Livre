@@ -3,5 +3,16 @@
   "client_secret": "your_secret",
   "redirect_uri": "https://your-site.com/callback",
   "rembg_model": "birefnet-general-lite", "rembg_coment": "use birefnet-general-lite or birefnet-general",
-  "use_gpu": false
+  "use_gpu": false,
+  "identificadores": [
+    {
+      "codigo": "MLB264689",
+      "nome": "Placa Principal (Main)"
+    },
+    {
+      "codigo": "MLB118023",
+      "nome": "Placa Fonte",
+      "atributo_codigo": "BOARD_CODE"
+    }
+  ]
 }
