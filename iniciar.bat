@@ -20,7 +20,7 @@ if errorlevel 1 (
 )
 
 rem Abre o navegador alguns segundos depois de iniciar o servidor
-start "" /min cmd /c "timeout /t 3 >nul & start https://anunciosml.fenixsteve.com/publicar"
+start "" /min cmd /c "timeout /t 3 >nul & start http://localhost:5000/publicar"
 
 node app.js
 
